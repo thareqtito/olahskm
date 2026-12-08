@@ -356,7 +356,9 @@ textarea.inp { min-height: 110px; resize: vertical; }
   function header() {
     var full = step === 0, c = h('div', { class: 'card head' + (full ? '' : ' compact') });
     if (full) c.appendChild(h('div', { class: 'eyebrow', text: 'Selamat datang' }));
-    c.appendChild(h('h1', { text: cfg.judul }));
+    // periode sudah tampil di header, jadi keterangan "Triwulan … Tahun …" di akhir judul tidak diulang
+    var judul = String(cfg.judul || '').replace(/[\s,–-]*(?:(?:pada\s+)?Triwulan\s+(?:I{1,3}|IV|[1-4]))?\s*(?:Tahun\s+\d{4})?\s*$/i, '').trim() || cfg.judul;
+    c.appendChild(h('h1', { text: judul }));
     if (full) {
       c.appendChild(h('div', { class: 'orn', 'aria-hidden': 'true' }, [h('i'), h('b'), h('i')]));
       c.appendChild(h('p', { class: 'intro', text: cfg.intro }));
