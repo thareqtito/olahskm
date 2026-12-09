@@ -93,10 +93,11 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 textarea.inp { min-height: 110px; resize: vertical; }
 .inp:focus { outline: 3px solid color-mix(in srgb, var(--accent) 25%, transparent); border-color: var(--accent); }
 .opts { display: grid; gap: 8px; }
-.opts.cols { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.opts.cols { grid-template-columns: repeat(auto-fill, minmax(min(190px, 42%), 1fr)); }
 .opt { position: relative; display: flex; align-items: center; gap: 10px; border: 1.5px solid var(--line); border-radius: 10px; padding: 10px 12px; cursor: pointer; background: #fff; transition: border-color .15s, background .15s; }
 .opt:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
-.opt input { position: absolute; opacity: 0; pointer-events: none; }
+.opt input[type=radio], .opt input[type=checkbox] { position: absolute; opacity: 0; pointer-events: none; }
+.opt > span:not(.bx) { min-width: 0; overflow-wrap: break-word; }
 .opt .bx { width: 20px; height: 20px; border: 2px solid #9fb3b3; border-radius: 50%; flex: none; display: grid; place-items: center; }
 .opt.cb .bx { border-radius: 6px; }
 .opt input:checked + .bx { border-color: var(--accent); background: var(--accent); box-shadow: inset 0 0 0 3px #fff; }
@@ -104,7 +105,10 @@ textarea.inp { min-height: 110px; resize: vertical; }
 .opt.cb input:checked + .bx::after { content: ''; width: 5px; height: 10px; border: solid #fff; border-width: 0 2.5px 2.5px 0; transform: rotate(45deg) translate(-1px,-1px); }
 .opt:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
 .opt input:focus-visible + .bx { outline: 3px solid color-mix(in srgb, var(--accent) 35%, transparent); outline-offset: 2px; }
-.opt .lain { flex: 1; min-width: 0; border: 0; border-bottom: 1.5px solid var(--line); padding: 2px 4px; background: transparent; }
+.opt-lain { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 8px; }
+.opt-lain .lain-in { display: none; }
+.opt-lain.on .lain-in { display: block; animation: lainIn .18s ease-out; }
+@keyframes lainIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 .lay { display: grid; gap: 10px; }
 .lay .opt { padding: 14px 16px; align-items: flex-start; }
 .lay .opt .bx { margin-top: 2px; }
@@ -200,6 +204,7 @@ textarea.inp { min-height: 110px; resize: vertical; }
   var app = document.getElementById('app');
   var cfg = null, step = 0, t0 = 0, sending = false;
   var A = { answers: {}, layanan: '', p: [], saran: '', tambahan: {} };
+  var LAIN = {}; // isian "Lainnya" yang sedang dipilih (belum diketik)
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function slug(s) { return String(s || '').toLowerCase().replace(/^layanan\s+/, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40).replace(/-+$/, ''); }
@@ -298,14 +303,19 @@ textarea.inp { min-height: 110px; resize: vertical; }
           if (multi) { arr = Array.prototype.slice.call(box.querySelectorAll('input:checked')).map(function (x) { return x.value; }); set(arr); }
           else set(o);
         });
-        box.appendChild(h('label', { class: 'opt' + (multi ? ' cb' : '') }, [inp, h('span', { class: 'bx' }), h('span', { text: o })]));
+        box.appendChild(h('label', { class: 'opt' + (multi ? ' cb' : '') }, [inp, h('span', { class: 'bx' }), h('span', { text: String(o).replace(/\//g, '/\u200b') })])); // boleh patah baris setelah "/"
       });
       if (f.lain && !multi) {
-        var r = h('input', { type: 'radio', name: id, value: '__lain', checked: !!lainVal });
-        var t = h('input', { type: 'text', class: 'lain', placeholder: 'Lainnya…', value: lainVal, 'aria-label': f.label + ' lainnya' });
-        r.addEventListener('change', function () { t.focus(); set(t.value.trim()); });
+        var r = h('input', { type: 'radio', name: id, value: '__lain', checked: !!lainVal || (!v && !!LAIN[f.id]) });
+        var t = h('input', { type: 'text', class: 'inp lain-in', placeholder: 'Tuliskan ' + String(f.label || 'jawaban').toLowerCase() + ' Anda…', value: lainVal, maxlength: 200, 'aria-label': f.label + ' lainnya' });
+        var wrapL = h('div', { class: 'opt-lain' + (r.checked ? ' on' : '') }, [h('label', { class: 'opt' }, [r, h('span', { class: 'bx' }), h('span', { text: 'Lainnya' })]), t]);
+        box.addEventListener('change', function (e) {
+          if (e.target === t) return;
+          var on = r.checked; wrapL.classList.toggle('on', on); LAIN[f.id] = on;
+          if (on) { set(t.value.trim()); setTimeout(function () { t.focus(); }, 30); }
+        });
         t.addEventListener('input', function () { r.checked = true; set(t.value.trim()); });
-        box.appendChild(h('label', { class: 'opt' }, [r, h('span', { class: 'bx' }), t]));
+        box.appendChild(wrapL);
       }
       return box;
     }
